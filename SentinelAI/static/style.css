@@ -1,0 +1,54 @@
+/* Dark cyber-security dashboard theme for SentinelAI */
+:root{
+  --bg:#0b0f14;
+  --panel:#0f1720;
+  --muted:#9aa5b1;
+  --accent:#00d1c1;
+  --danger:#ff4d4d;
+  --good:#2ecc71;
+  --glass: rgba(255,255,255,0.03);
+}
+*{box-sizing:border-box;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif}
+html,body{height:100%;margin:0;background:linear-gradient(180deg,#03050a 0%, #07101a 100%);color:#e6eef6}
+.app-grid{display:grid;grid-template-columns:220px 1fr 360px;grid-gap:20px;height:100vh;padding:20px}
+.sidebar{background:var(--panel);border:1px solid rgba(255,255,255,0.03);padding:18px;border-radius:8px;display:flex;flex-direction:column}
+.brand{font-weight:700;font-size:20px;color:var(--accent);margin-bottom:12px}
+.sidebar nav ul{list-style:none;padding:0;margin:0}
+.sidebar nav ul li{padding:0;border-radius:6px;color:var(--muted)}
+.sidebar nav ul li.active{background:linear-gradient(90deg,rgba(0,209,193,0.08),rgba(0,209,193,0.02));color:var(--accent)}
+.nav-btn{display:block;width:100%;text-align:left;padding:10px;border-radius:6px;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer}
+.nav-btn:focus{outline:2px solid rgba(0,209,193,0.25);outline-offset:2px}
+.sidebar-footer{margin-top:auto;font-size:12px;color:var(--muted)}
+.main-area{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:22px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);display:flex;flex-direction:column}
+.main-header h1{margin:0 0 6px 0;font-size:20px}
+.muted{color:var(--muted)}
+.scanner{margin-top:12px}
+textarea#email-input{width:100%;background:var(--glass);border:1px solid rgba(255,255,255,0.03);color:#dfefff;padding:12px;border-radius:6px;resize:vertical;font-size:13px}
+.actions{display:flex;align-items:center;gap:12px;margin-top:12px}
+.btn-primary{background:linear-gradient(90deg,var(--accent),#00a89a);color:#021018;padding:10px 14px;border-radius:6px;border:none;cursor:pointer;font-weight:600}
+.btn-primary:disabled{opacity:0.6;cursor:wait}
+.note{margin-top:auto;font-size:12px;color:var(--muted)}
+.result-panel{background:var(--panel);padding:18px;border-radius:8px;border:1px solid rgba(255,255,255,0.03)}
+.result-card h2{margin:0 0 10px 0;font-size:16px}
+.result{padding:16px;border-radius:8px;border:1px solid rgba(255,255,255,0.02);display:flex;flex-direction:column;gap:6px;transition:all 240ms ease}
+.result .small{font-size:12px}
+.result.neutral{background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);color:var(--muted)}
+.result.phishing{background:linear-gradient(90deg, rgba(255,77,77,0.12), rgba(255,77,77,0.04));border-left:6px solid var(--danger);color:#ffecec}
+.result.legit{background:linear-gradient(90deg, rgba(46,204,113,0.08), rgba(46,204,113,0.02));border-left:6px solid var(--good);color:#eafff1}
+.threat-db{margin-top:18px}
+.threat-db h3{margin:0 0 8px 0;font-size:14px}
+.threat-db ul{list-style:none;padding:0;margin:0}
+.threat-db li{padding:6px 0;color:var(--muted)}
+.small{font-size:12px}
+.sr{position:absolute;left:-10000px}
+
+/* badges and table tweaks */
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;background:rgba(255,255,255,0.03);color:var(--muted)}
+.badge-malicious-link{background:rgba(255,77,77,0.12);color:#ffcfcf}
+.badge-credential-theft-attempt{background:rgba(255,140,50,0.08);color:#fff6e8}
+.badge-urgent-scam{background:rgba(255,180,60,0.06);color:#fff8e6}
+.badge-suspicious{background:rgba(255,255,255,0.02);color:var(--muted)}
+table th, table td{border-bottom:1px solid rgba(255,255,255,0.02)}
+
+/* Responsive */
+@media (max-width:1000px){.app-grid{grid-template-columns:1fr;grid-auto-rows:auto;gap:12px;padding:12px}.result-panel{order:3}.sidebar{order:1}.main-area{order:2}}

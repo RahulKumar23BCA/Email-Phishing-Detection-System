@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SentinelAI — Email Scanner Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-grid">
+    <aside class="sidebar">
+      <div class="brand">SentinelAI</div>
+      <nav>
+        <ul>
+          <li class="active"><button class="nav-btn" data-view="scanner">Scanner Dashboard</button></li>
+          <li><button class="nav-btn" data-view="db">Threat Database</button></li>
+        </ul>
+      </nav>
+      <div class="sidebar-footer">v1.0</div>
+    </aside>
+
+    <main class="main-area">
+      <header class="main-header">
+        <h1>Scanner Dashboard</h1>
+        <p class="muted">Paste an email below and run a quick heuristic security analysis.</p>
+      </header>
+
+      <section id="scanner" class="scanner">
+        <label for="email-input" class="sr">Email content</label>
+        <textarea id="email-input" placeholder="Paste full email content here..." rows="18"></textarea>
+
+        <div class="actions">
+          <button id="run-btn" class="btn-primary">Run Security Analysis</button>
+          <button id="sample-btn" class="btn-primary" style="background:#556">Load Random Sample</button>
+          <div id="score-info" class="muted small">Suspicion threshold: <span id="threshold">25</span></div>
+        </div>
+      </section>
+
+      <section id="db-view" class="scanner" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2>Threat Database</h2>
+          <button id="back-btn" class="btn-primary" style="background:#445">Back to Scanner</button>
+        </div>
+        <div class="note muted" style="margin-top:8px">Listed threats collected during this session. Type column explains the kind of threat detected.</div>
+        <div style="margin-top:12px;overflow:auto;max-height:520px">
+          <table id="threat-table" style="width:100%;border-collapse:collapse">
+            <thead>
+              <tr>
+                <th style="text-align:left;padding:8px;color:var(--muted)">Time</th>
+                <th style="text-align:left;padding:8px;color:var(--muted)">Summary</th>
+                <th style="text-align:left;padding:8px;color:var(--muted)">Type</th>
+                <th style="text-align:left;padding:8px;color:var(--muted)">Score</th>
+              </tr>
+            </thead>
+            <tbody id="threat-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="note">Heuristic-based detection for demonstration only.</footer>
+    </main>
+
+    <aside class="result-panel">
+      <div class="result-card">
+        <h2>Analysis Result</h2>
+        <div id="result-box" class="result neutral">
+          <div id="result-label">No analysis yet</div>
+          <div id="result-type" style="display:none;font-weight:600;margin-top:6px"></div>
+          <div id="result-details" class="small muted">Score: -</div>
+        </div>
+      </div>
+
+      <div class="threat-db">
+        <h3>Recent Flags</h3>
+        <ul id="flags-list" class="small muted">
+          <li>None</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+<script>
+const runBtn = document.getElementById('run-btn');
+const emailInput = document.getElementById('email-input');
+const resultBox = document.getElementById('result-box');
+const resultLabel = document.getElementById('result-label');
+const resultDetails = document.getElementById('result-details');
+const thresholdEl = document.getElementById('threshold');
+const flagsList = document.getElementById('flags-list');
+const scannerSection = document.getElementById('scanner');
+const dbView = document.getElementById('db-view');
+const backBtn = document.getElementById('back-btn');
+const threatTableBody = document.getElementById('threat-table-body');
+const sampleBtn = document.getElementById('sample-btn');
+const resultTypeEl = document.getElementById('result-type');
+
+// Helper to show/hide result type (only for phishing)
+function setResultTypeVisibility(show, text){
+  if (show){ resultTypeEl.style.display = 'block'; resultTypeEl.textContent = text; }
+  else { resultTypeEl.style.display = 'none'; resultTypeEl.textContent = ''; }
+}
+
+// In-memory threat database for this session
+const threats = [];
+
+// Determine threat type from email text
+function determineThreatType(text){
+  const t = text.toLowerCase();
+  if (t.includes('http://') || t.includes('https://') || t.includes('www.') || t.includes('click')) return 'Malicious Link';
+  if (/\botp\b|\bpassword\b|\bverify\b|\bconfirm\b/.test(t)) return 'Credential Theft Attempt';
+  if (/\burgent\b|\bsuspend\b|\bpayment\b|\binvoice\b/.test(t)) return 'Urgent Scam';
+  return 'Suspicious';
+}
+
+function renderFlags(){
+  // show latest 5
+  flagsList.innerHTML = '';
+  const list = threats.slice().reverse().slice(0,5);
+  if (list.length === 0) return flagsList.innerHTML = '<li>None</li>';
+  for (const item of list){
+    const li = document.createElement('li');
+    const typeClass = 'badge-' + item.type.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+    li.innerHTML = `<span class="badge ${typeClass}">${item.type}</span> <strong style="margin-left:6px">${item.summary}</strong> <div style="color:var(--muted);font-size:12px">Score: ${item.score}</div>`;
+    flagsList.appendChild(li);
+  }
+}
+
+function renderThreatTable(){
+  threatTableBody.innerHTML = '';
+  for (const it of threats){
+    const tr = document.createElement('tr');
+    const typeClass = 'badge-' + it.type.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+    tr.innerHTML = `
+      <td style="padding:8px;border-top:1px solid rgba(255,255,255,0.02)">${it.time}</td>
+      <td style="padding:8px;border-top:1px solid rgba(255,255,255,0.02)">${it.summary}</td>
+      <td style="padding:8px;border-top:1px solid rgba(255,255,255,0.02)"><span class="badge ${typeClass}">${it.type}</span></td>
+      <td style="padding:8px;border-top:1px solid rgba(255,255,255,0.02)">${it.score}</td>
+    `;
+    threatTableBody.appendChild(tr);
+  }
+}
+
+function showThreatDB(){
+  scannerSection.style.display = 'none';
+  dbView.style.display = 'block';
+  renderThreatTable();
+}
+
+function showScanner(){
+  dbView.style.display = 'none';
+  scannerSection.style.display = 'block';
+}
+
+// Sidebar nav clicks (buttons)
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-btn').forEach(x=>x.parentElement.classList.remove('active'));
+    btn.parentElement.classList.add('active');
+    const view = btn.dataset.view;
+    if (view === 'db') showThreatDB(); else showScanner();
+  });
+  // keyboard support
+  btn.addEventListener('keydown', (e)=>{
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); btn.click(); }
+  });
+});
+
+backBtn.addEventListener('click', ()=>{
+  document.querySelectorAll('.nav-btn').forEach(x=>x.parentElement.classList.remove('active'));
+  const first = document.querySelector('.nav-btn[data-view="scanner"]');
+  if (first) first.parentElement.classList.add('active');
+  showScanner();
+});
+
+runBtn.addEventListener('click', async () => {
+  const email = emailInput.value;
+  if (!email || email.trim().length === 0) {
+    resultLabel.textContent = 'Please paste an email to analyze.';
+    resultBox.className = 'result neutral';
+    resultDetails.textContent = 'Score: -';
+    setResultTypeVisibility(false);
+    return;
+  }
+
+  runBtn.disabled = true;
+  runBtn.textContent = 'Analyzing...';
+
+  try {
+    const resp = await fetch('/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+
+    const data = await resp.json();
+
+    // Update threshold display (in case backend changes)
+    thresholdEl.textContent = data.threshold;
+
+    if (data.label === 'PHISHING EMAIL') {
+      resultBox.className = 'result phishing';
+      setResultTypeVisibility(true, data.type || determineThreatType(email));
+    } else {
+      resultBox.className = 'result legit';
+      setResultTypeVisibility(false);
+    }
+
+    resultLabel.textContent = data.label;
+    resultDetails.textContent = `Score: ${data.score} (threshold ${data.threshold})`;
+
+    // If phishing, add to in-memory threat DB with a type provided by backend
+    if (data.label === 'PHISHING EMAIL'){
+      const type = data.type || determineThreatType(email);
+      const summary = (email.length>120)? email.slice(0,120)+'...': email.replace(/\n/g,' ');
+      const now = new Date().toLocaleString();
+      threats.push({time: now, summary, type, score: data.score});
+      renderFlags();
+      // If user is viewing DB, refresh table
+      if (dbView.style.display === 'block') renderThreatTable();
+    }
+
+  } catch (err) {
+    resultBox.className = 'result neutral';
+    resultLabel.textContent = 'Error analyzing — check console.';
+    resultDetails.textContent = '';
+    setResultTypeVisibility(false);
+    console.error(err);
+  } finally {
+    runBtn.disabled = false;
+    runBtn.textContent = 'Run Security Analysis';
+  }
+});
+
+// Random sample loader
+sampleBtn.addEventListener('click', async ()=>{
+  sampleBtn.disabled = true;
+  try{
+    const r = await fetch('/sample');
+    const d = await r.json();
+    emailInput.value = d.email;
+    // auto-run analysis for convenience
+    runBtn.click();
+  }catch(e){console.error(e)}finally{sampleBtn.disabled=false}
+});
+</script>
+</body>
+</html>
